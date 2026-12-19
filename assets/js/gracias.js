@@ -1,13 +1,47 @@
+// Gracias.html: estado del pago, evento Purchase de Meta y formulario de despacho.
+// Cambios 2026-12-19:
+//  - Purchase también para pagos por TRANSFERENCIA, con un link de confirmación que tú
+//    envías por WhatsApp cuando ves la plata en tu cuenta (ver README-evento-compra.md).
+//  - El pedido se puede leer desde la URL (?items=renova:2), así el valor llega aunque
+//    el cliente abra el link en otro navegador.
+//  - Purchase lleva contents/content_type para que Meta lo use en campañas de Ventas.
+//  - Coincidencia avanzada: al enviar el formulario se mandan a Meta (cifrados por el píxel)
+//    teléfono, correo, nombre y comuna, y se guardan para las siguientes visitas.
+
+const AM_KEY = 'fwp-am';
+
 function readLastOrder() {
+    const fromUrl = orderFromUrl();
+    if (fromUrl) return fromUrl;
     try { return JSON.parse(localStorage.getItem('fwp-last-order') || 'null'); } catch (_) { return null; }
+}
+
+// ?items=renova:2,liv:1  → pedido con el total calculado con los precios de config.js
+function orderFromUrl() {
+    const raw = new URLSearchParams(window.location.search).get('items');
+    if (!raw) return null;
+    const products = FWP_CONFIG.products || {};
+    const items = raw.split(',').map((part) => {
+        const [key, qty] = part.split(':');
+        return { key: (key || '').trim(), qty: Math.max(1, Math.min(99, parseInt(qty, 10) || 1)) };
+    }).filter((it) => products[it.key]);
+    if (!items.length) return null;
+    const total = items.reduce((s, it) => s + products[it.key].price * it.qty, 0);
+    const order = { items, total, label: 'link', gift: false, createdAt: Date.now() };
+    try { localStorage.setItem('fwp-last-order', JSON.stringify(order)); } catch (_) { /* sin almacenamiento */ }
+    return order;
 }
 
 function paymentStatus() {
     const params = new URLSearchParams(window.location.search);
     const status = (params.get('collection_status') || params.get('status') || '').toLowerCase();
     const paymentId = params.get('payment_id') || params.get('collection_id') || '';
-    return { status, paymentId, reference: params.get('external_reference') || '' };
+    const method = (params.get('metodo') || (paymentId ? 'mercadopago' : '')).toLowerCase();
+    const reference = params.get('external_reference') || params.get('ref') || '';
+    return { status, paymentId, reference, method };
 }
+
+function isApproved(status) { return status === 'approved' || status === 'success'; }
 
 function fmtCLP(n) { return '$' + Math.round(Number(n)).toLocaleString('es-CL'); }
 
@@ -17,14 +51,17 @@ function orderLines(order) {
 }
 
 function renderPaymentState() {
-    const { status } = paymentStatus();
+    const { status, method } = paymentStatus();
     const order = readLastOrder();
     const badge = document.getElementById('pay-status-badge');
     const text = document.getElementById('pay-status-text');
-    if (status === 'pending' || status === 'in_process') {
+    if (isApproved(status) && method === 'transferencia') {
+        badge.innerText = 'Paso 1: Transferencia confirmada';
+        text.innerHTML = 'Recibimos tu transferencia. Ahora, para activar tu <strong class="text-white">despacho gratis (procesado en 24 horas hábiles)</strong> y coordinar tus regalos, completa tus datos a continuación:';
+    } else if (status === 'pending' || status === 'in_process') {
         badge.innerText = 'Paso 1: Pago en proceso';
         text.innerHTML = 'Tu pago está siendo procesado por Mercado Pago. Completa tus datos y te confirmamos el despacho apenas se acredite.';
-    } else if (status !== 'approved' && status !== 'success') {
+    } else if (!isApproved(status)) {
         badge.innerText = 'Paso 1: Datos de despacho';
         text.innerHTML = 'Completa tus datos para coordinar el <strong class="text-white">despacho gratis</strong> de tu pedido.';
     }
@@ -48,7 +85,7 @@ function renderEbooks() {
     const units = orderUnits(order);
     const list = FWP_CONFIG.ebooks.filter((e) => units >= e.minUnits);
     if (!list.length) return;
-    const approved = status === 'approved' || status === 'success';
+    const approved = isApproved(status);
     const cards = list.map((e) => `
         <div class="eb-card">
             <img src="${e.cover}" alt="Portada ${e.title}" width="90" height="127" loading="lazy">
@@ -62,26 +99,60 @@ function renderEbooks() {
     box.classList.remove('hidden');
 }
 
+// ---- Coincidencia avanzada de Meta (el píxel cifra estos datos con SHA-256) ----
+function plain(s) {
+    return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+}
+
+function buildMatching(name, phone, email, comuna) {
+    const am = { country: 'cl' };
+    const digits = String(phone || '').replace(/\D/g, '');
+    if (digits) am.ph = digits.startsWith('56') ? digits : '56' + digits;
+    if (email && email.includes('@')) am.em = email.trim().toLowerCase();
+    const parts = plain(name).split(/\s+/).filter(Boolean);
+    if (parts.length) am.fn = parts[0];
+    if (parts.length > 1) am.ln = parts[parts.length - 1];
+    const city = plain(String(comuna || '').split(',')[0]).replace(/[^a-z]/g, '');
+    if (city) am.ct = city;
+    if (am.ph) am.external_id = am.ph;
+    return am;
+}
+
+function applyMatching(am) {
+    if (!am || typeof window.fbq !== 'function' || !FWP_CONFIG.pixelId) return;
+    window.fbq('init', FWP_CONFIG.pixelId, am);
+}
+
+function restoreMatching() {
+    try { applyMatching(JSON.parse(localStorage.getItem(AM_KEY) || 'null')); } catch (_) { /* nada guardado */ }
+}
+
 function trackPurchaseFromUrl() {
-    // Solo se registra la compra si Mercado Pago confirma el pago aprobado.
-    const { status, paymentId, reference } = paymentStatus();
-    if (status !== 'approved' && status !== 'success') return;
+    // Se registra la compra cuando Mercado Pago confirma el pago aprobado, o cuando
+    // el cliente abre el link de transferencia confirmada que le enviaste por WhatsApp.
+    const { status, paymentId, reference, method } = paymentStatus();
+    if (!isApproved(status)) return;
     const order = readLastOrder();
 
     const transactionId = paymentId || reference || '';
     const storageKey = `fwp-purchase:${transactionId || 'sin-id:' + window.location.search}`;
-    if (sessionStorage.getItem(storageKey)) return;
+    try { if (localStorage.getItem(storageKey) || sessionStorage.getItem(storageKey)) return; } catch (_) { /* sigue */ }
 
-    const data = { currency: FWP_CONFIG.currency };
+    const data = { currency: FWP_CONFIG.currency, content_type: 'product', payment_method: method || 'mercadopago' };
     if (order && order.total > 0) {
         data.value = order.total;
         data.content_ids = order.items.map((it) => it.key);
+        data.contents = order.items.map((it) => ({ id: it.key, quantity: it.qty, item_price: (FWP_CONFIG.products[it.key] || {}).price }));
         data.num_items = order.items.reduce((sum, it) => sum + it.qty, 0);
     }
     if (transactionId) data.transaction_id = transactionId;
 
-    const eventId = FWP_ANALYTICS.track('Purchase', data, { dedupeKey: storageKey });
-    sessionStorage.setItem(storageKey, eventId);
+    // event_id estable por transacción: si algún día agregas la API de Conversiones,
+    // Meta deduplica con este mismo valor.
+    const options = { dedupeKey: storageKey };
+    if (transactionId) options.eventId = 'purchase-' + transactionId;
+    const eventId = FWP_ANALYTICS.track('Purchase', data, options);
+    try { localStorage.setItem(storageKey, eventId); sessionStorage.setItem(storageKey, eventId); } catch (_) { /* sin almacenamiento */ }
 }
 
 // Región → comuna (listas dependientes)
@@ -135,18 +206,26 @@ function trackPurchaseFromUrl() {
                 return;
             }
 
-            FWP_ANALYTICS.track('CompleteRegistration', { form: 'shipping' }, { dedupeKey: 'shipping-registration' });
+            // Coincidencia avanzada: los datos del formulario se asocian al navegador del cliente
+            const am = buildMatching(name, phoneInput, email !== 'No proporcionado' ? email : '', comuna);
+            applyMatching(am);
+            try { localStorage.setItem(AM_KEY, JSON.stringify(am)); } catch (_) { /* sin almacenamiento */ }
 
-            // Generar el mensaje de WhatsApp estructurado con jerarquía visual de alto nivel
             const order = readLastOrder();
             const { status, paymentId, reference } = paymentStatus();
-            const paid = status === 'approved' || status === 'success';
+            const paid = isApproved(status);
+            const formData = { form: 'shipping', currency: FWP_CONFIG.currency, paid: paid };
+            if (order && order.total > 0) formData.value = order.total;
+            FWP_ANALYTICS.track('CompleteRegistration', formData, { dedupeKey: 'shipping-registration' });
+
+            // Generar el mensaje de WhatsApp estructurado con jerarquía visual de alto nivel
             const lines = orderLines(order);
             const orderText = lines.length ? `\n🛒 *Pedido:*\n${lines.map((l) => '• ' + l).join('\n')}\n💰 *Total:* ${fmtCLP(order.total)}\n` : '';
             const giftText = order && order.gift ? '🎁 Compré dentro de los 30 min: incluye muestra de regalo\n' : '';
             const ebookList = (FWP_CONFIG.ebooks || []).filter((e) => orderUnits(order) >= e.minUnits).map((e) => e.title);
             const ebookText = (orderUnits(order) >= 2 ? '🎁 *Batidor recargable USB-C de regalo*\n' : '') + (ebookList.length ? `📚 *Ebooks de regalo:* ${ebookList.join(' + ')}\n` : '');
-            const payText = paymentId ? `🧾 *Pago Mercado Pago:* ${paymentId}${reference ? ' (' + reference + ')' : ''}\n` : '';
+            const payText = paymentId ? `🧾 *Pago Mercado Pago:* ${paymentId}${reference ? ' (' + reference + ')' : ''}\n`
+                : (paid && reference ? `🧾 *Transferencia:* ${reference}\n` : '');
             const whatsappMessage = `¡Hola FWP Chile! ${paid ? 'He completado mi pago.' : 'Quiero coordinar mi pedido.'} Aquí tienes mis datos de envío:
 ${orderText}${giftText}${ebookText}${payText}
 👤 *Nombre:* ${name}
@@ -180,6 +259,7 @@ Quedo atento a la confirmación de mi despacho prioritario. 🚀`;
         }
 
         document.addEventListener('DOMContentLoaded', () => {
+            restoreMatching();
             renderPaymentState();
             renderEbooks();
             trackPurchaseFromUrl();
