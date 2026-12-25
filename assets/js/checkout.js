@@ -163,10 +163,29 @@
 .fwp-co-terms a{color:#1d4ed8;font-weight:700;text-decoration:none}
 .fwp-co-pay{width:100%;border:0;border-radius:14px;padding:16px;font-size:16px;font-weight:800;color:#fff;background:#16a34a;cursor:pointer;transition:all .2s}
 .fwp-co-pay:disabled{background:#86efac;cursor:not-allowed}
+.fwp-co-pay.is-wait{opacity:.5}
+.fwp-co-hint{font-size:13px;font-weight:600;color:#92400e;margin:0 0 10px}
+.fwp-co-hint[hidden]{display:none}
+.fwp-co-bar.is-error .fwp-co-terms{outline:2px solid #dc2626;outline-offset:4px;border-radius:8px}
+.fwp-co-bar.is-error .fwp-co-hint{color:#dc2626}
 .fwp-co-badges{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;font-size:11px;color:#64748b;margin-top:14px}
 .fwp-co-termsview h4{font-size:14px;font-weight:800;margin:16px 0 4px}
 .fwp-co-termsview p{font-size:13px;line-height:1.6;color:#334155;margin:0 0 8px}
-@media (max-width:760px){.fwp-co-card{padding:20px;border-radius:20px}.fwp-co-grid{grid-template-columns:1fr}.fwp-co-methods{grid-template-columns:1fr 1fr}}`;
+@media (max-width:760px){
+.fwp-co{padding:12px}
+.fwp-co-card{padding:20px 20px 0;border-radius:20px;max-height:100%}
+.fwp-co-termsview{padding-bottom:20px}
+.fwp-co-grid{display:block}
+.fwp-co-grid>div{display:contents}
+.fwp-co-methods{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fwp-co-method{padding:18px 8px 12px}
+.fwp-co-method input{top:8px;left:8px}
+.fwp-co-logo-mp img{width:100%;object-fit:contain}
+.fwp-co-summary{margin-top:16px;padding:18px}
+.fwp-co-bar{position:sticky;bottom:0;z-index:1;background:#fff;margin:16px -20px 0;padding:12px 20px 14px;border-top:1px solid #e2e8f0;box-shadow:0 -8px 20px rgba(15,23,42,.08)}
+.fwp-co-terms{margin:0 0 8px}
+.fwp-co-badges{margin:0;padding:10px 0 14px}
+}`;
         document.head.appendChild(st);
     }
 
@@ -211,11 +230,14 @@
           <h4>Resumen de compra</h4>
           <div id="fwp-co-lines"></div>
         </div>
+        <div class="fwp-co-bar" id="fwp-co-bar">
         <label class="fwp-co-terms">
           <input type="checkbox" id="fwp-co-accept">
           <span>He leído y acepto los <a href="#" data-co="terms">términos y condiciones</a></span>
         </label>
-        <button type="button" id="fwp-co-pay" class="fwp-co-pay" disabled>Pagar</button>
+        <p class="fwp-co-hint" id="fwp-co-hint" role="status">Marca la casilla de arriba para continuar.</p>
+        <button type="button" id="fwp-co-pay" class="fwp-co-pay">Pagar</button>
+        </div>
         <div class="fwp-co-badges"><span>🔒 Pago seguro</span><span>🚚 Envío gratis</span><span>↩️ Devolución 10 días</span></div>
       </div>
     </div>
@@ -249,7 +271,12 @@
         });
         document.getElementById('fwp-co-accept').addEventListener('change', refreshPay);
         document.getElementById('fwp-co-pay').addEventListener('click', function () {
-            if (!currentOrder || !document.getElementById('fwp-co-accept').checked) return;
+            if (!currentOrder) return;
+            if (!document.getElementById('fwp-co-accept').checked) {
+                document.getElementById('fwp-co-bar').classList.add('is-error');
+                document.getElementById('fwp-co-accept').focus();
+                return;
+            }
             if (method === 'wa') {
                 saveOrder(currentOrder);
                 closeOverlay();
@@ -281,8 +308,12 @@
     function refreshPay() {
         if (!currentOrder || !document.getElementById('fwp-co-accept')) return;
         const ok = document.getElementById('fwp-co-accept').checked;
-        if (method === 'wa') setPayButton('Enviar pedido por WhatsApp', !ok, false);
-        else setPayButton('Pagar ' + fmt(currentOrder.total) + ' con', !ok, true);
+        if (method === 'wa') setPayButton('Enviar pedido por WhatsApp', false, false);
+        else setPayButton('Pagar ' + fmt(currentOrder.total) + ' con', false, true);
+        // Sin aceptar los términos el botón se ve atenuado y, al tocarlo, avisa qué falta.
+        document.getElementById('fwp-co-pay').classList.toggle('is-wait', !ok);
+        document.getElementById('fwp-co-hint').hidden = ok;
+        document.getElementById('fwp-co-bar').classList.remove('is-error');
     }
 
     function refreshMethod() {
