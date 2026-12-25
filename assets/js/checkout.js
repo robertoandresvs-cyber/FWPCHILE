@@ -124,7 +124,7 @@
         st.textContent = `
 .fwp-co{position:fixed;inset:0;z-index:70;background:rgba(2,6,23,.75);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;font-family:Inter,system-ui,sans-serif}
 .fwp-co[hidden]{display:none}
-.fwp-co-card{background:#fff;color:#0f172a;border-radius:24px;width:100%;max-width:980px;max-height:92vh;overflow:auto;padding:28px;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.fwp-co-card{background:#fff;color:#0f172a;border-radius:24px;width:100%;max-width:980px;max-height:min(92vh,100%);overflow:auto;padding:28px 28px 0;box-shadow:0 30px 80px rgba(0,0,0,.5)}
 .fwp-co-back{background:none;border:0;color:#0f172a;font-size:15px;cursor:pointer;padding:0;margin-bottom:18px;display:inline-flex;gap:8px;align-items:center}
 .fwp-co-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:28px;align-items:start}
 .fwp-co h3{font-size:20px;font-weight:800;margin:0 0 4px}
@@ -163,6 +163,9 @@
 .fwp-co-terms a{color:#1d4ed8;font-weight:700;text-decoration:none}
 .fwp-co-pay{width:100%;border:0;border-radius:14px;padding:16px;font-size:16px;font-weight:800;color:#fff;background:#16a34a;cursor:pointer;transition:all .2s}
 .fwp-co-pay:disabled{background:#86efac;cursor:not-allowed}
+.fwp-co-grid,.fwp-co-termsview{padding-bottom:20px}
+.fwp-co-bar{position:sticky;bottom:0;z-index:1;background:#fff;padding:12px 0 14px}
+.fwp-co-bar .fwp-co-terms{margin-top:0}
 .fwp-co-pay.is-wait{opacity:.5}
 .fwp-co-hint{font-size:13px;font-weight:600;color:#92400e;margin:0 0 10px}
 .fwp-co-hint[hidden]{display:none}
@@ -174,15 +177,14 @@
 @media (max-width:760px){
 .fwp-co{padding:12px}
 .fwp-co-card{padding:20px 20px 0;border-radius:20px;max-height:100%}
-.fwp-co-termsview{padding-bottom:20px}
-.fwp-co-grid{display:block}
+.fwp-co-grid{display:block;padding-bottom:0}
 .fwp-co-grid>div{display:contents}
 .fwp-co-methods{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .fwp-co-method{padding:18px 8px 12px}
 .fwp-co-method input{top:8px;left:8px}
 .fwp-co-logo-mp img{width:100%;object-fit:contain}
 .fwp-co-summary{margin-top:16px;padding:18px}
-.fwp-co-bar{position:sticky;bottom:0;z-index:1;background:#fff;margin:16px -20px 0;padding:12px 20px 14px;border-top:1px solid #e2e8f0;box-shadow:0 -8px 20px rgba(15,23,42,.08)}
+.fwp-co-bar{margin:16px -20px 0;padding:12px 20px 14px;border-top:1px solid #e2e8f0;box-shadow:0 -8px 20px rgba(15,23,42,.08)}
 .fwp-co-terms{margin:0 0 8px}
 .fwp-co-badges{margin:0;padding:10px 0 14px}
 }`;
