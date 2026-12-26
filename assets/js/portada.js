@@ -142,6 +142,14 @@ $$('.vd figure').forEach((g) => {
   vids.observe(v);
 });
 
+/* Opiniones en texto: seis a la vista, el resto al tocar el botón. */
+const qt = $('#qt'), qm = $('#qm');
+qm.addEventListener('click', () => {
+  const on = qt.classList.toggle('todo');
+  qm.setAttribute('aria-expanded', on); qm.textContent = on ? 'Ver menos' : 'Ver más opiniones';
+  if (!on) qt.scrollIntoView({ block: 'nearest' });
+});
+
 /* Video de los doctores: se reproduce con sonido solo si lo piden. */
 const dv = $('#dv');
 $('#dp').addEventListener('click', () => { dv.parentElement.classList.add('on'); dv.controls = true; dv.focus(); dv.play().catch(() => {}); });
