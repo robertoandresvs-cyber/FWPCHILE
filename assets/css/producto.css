@@ -1,7 +1,9 @@
 /* Páginas de producto individual y catálogo */
 .pf-head h1{margin-top:10px;font-size:clamp(30px,4.6vw,50px);font-weight:900;line-height:1.05;letter-spacing:-.02em;color:#fff}
 .pf-head h1 em{font-style:normal;color:color-mix(in srgb,var(--c) 70%,#fff)}
-.pd-volver{display:block;max-width:1180px;margin:0 auto;padding:18px 20px;font-size:14px;font-weight:700;color:#9ca3af}
+.pd-inicio{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 20px;border-radius:12px;background:#d1177a;color:#fff;font-size:15px;font-weight:800}
+.pd-inicio:hover{background:#b01064}.pd-inicio:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media(max-width:400px){.pd-inicio{padding:0 14px;font-size:14px}}
 .pd-page .pf{padding-top:36px}
 .pd-otros{padding:10px 20px 40px;text-align:center;color:#9ca3af;font-size:14px;font-weight:700}
 .pd-otros .pf-jump{margin-top:14px}
@@ -26,3 +28,5 @@
 .ct-price{margin:14px 0;font-size:24px;text-align:center}
 .ct-ver{width:100%;justify-content:center;margin-top:auto}
 .ct-buy{margin-top:10px;width:100%;padding:12px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff;font-size:14px;font-weight:700;cursor:pointer}
+
+.ct-4{max-width:780px}
